@@ -1,18 +1,23 @@
+-- Ensure rustc/cargo are always resolvable, even if nvim is launched from an
+-- environment whose PATH doesn't include ~/.cargo/bin (fixes rust_analyzer's
+-- default_sysroot_src() failing with "ENOENT: no such file or directory: rustc").
+do
+  local cargo_bin = vim.fn.expand '~/.cargo/bin'
+  if vim.fn.isdirectory(cargo_bin) == 1 and not vim.env.PATH:find(cargo_bin, 1, true) then
+    vim.env.PATH = cargo_bin .. ':' .. vim.env.PATH
+  end
+end
+
 vim.keymap.set({ 'i', 'n', 'v' }, '<C-g>', '<Esc>', { noremap = true, silent = true })
 vim.hl = vim.highlight
 vim.api.nvim_set_keymap('c', '<C-g>', '<C-c>', { noremap = true, silent = true })
+
 -- Set <space> as the leader key
--- See `:help mapleader`
---  NOTE: Must happen before plugins are loaded (otherwise wrong leader will be used)
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
+
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = true
-
--- [[ Setting options ]]
--- See `:help vim.opt`
--- NOTE: You can change these options as you wish!
---  For more options, you can see `:help option-list`
 
 -- vim.opt.foldlevelstart = 99
 vim.o.foldcolumn = '1' -- '0' is not bad
@@ -604,7 +609,12 @@ require('lazy').setup({
       --        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
       local servers = {
         -- clangd = {},
-        gopls = {},
+        gopls = {
+          settings = {
+            usePlaceholders = true,
+            completeUnimported = true,
+          },
+        },
         templ = {},
         pyright = {},
         rust_analyzer = {},
@@ -932,10 +942,10 @@ require('lazy').setup({
     --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
     --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
     --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+    config = function(_, opts)
+      require('nvim-treesitter.configs').setup(opts)
+    end,
   },
-  config = function(_, opts)
-    require('nvim-treesitter.configs').setup(opts)
-  end,
 
   -- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the
   -- init.lua. If you want these files, they are in the repository, so you can just download them and

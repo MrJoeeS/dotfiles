@@ -12,11 +12,13 @@
 !/emacs/
 !/tmux/
 !/tmux/**
+tmux/plugins
 
 # Keep shell configuration, but not generated completion dumps.
 !/zsh/
 !/zsh/**
 /zsh/.zcompdump*
+zsh/.zsh_history   
 
 # Alacritty configuration.
 !/alacritty/
