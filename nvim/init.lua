@@ -632,7 +632,7 @@ require('lazy').setup({
           filetypes = { 'html', 'templ' },
         },
         tailwindcss = {
-          filetypes = { 'templ', 'astro', 'javascript', 'typescript', 'react' },
+          filetypes = { 'templ', 'astro', 'javascript', 'typescript', 'typescriptreact' },
           settings = {
             tailwindCSS = {
               includeLanguages = {

@@ -46,22 +46,28 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 export PATH="$HOME/go/bin:$PATH"
-export PATH="$PATH:~/.cargo/bin"
+export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.config/emacs/bin:$PATH"
+export PATH="$HOME/.surrealdb:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.opencode/bin:$PATH"
+export PATH="$HOME/bin:$PATH"
+
 export PATH="$PATH:/opt/nvim/"
 export PATH="$PATH:/usr/local/go/bin"
 export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
 export PATH="$PATH:/opt/nvim-linux-x86_64/bin"
-export PATH="$HOME/.config/emacs/bin:$PATH"
-export PATH="/home/jsawyer/.surrealdb:$PATH"
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/bin:$PATH"
 
 export XDG_CONFIG_HOME=~/.config/
 export KUBECONFIG=/etc/kubernetes/kubelet.conf
 export KUBECONFIG=~/.kube/config
 export LIBGL_ALWAYS_SOFTWARE=1
 export ZED_ALLOW_EMULATED_GPU=1
-export PATH=/home/jsawyer/.opencode/bin:$PATH
+
+export EDITOR=vim
+export VISUAL=vim
+
+export OPENCODE_DISABLE_FREE_MODELS=1
 
 
 # Set personal aliases, overriding those provided by Oh My Zsh libs,
@@ -78,7 +84,13 @@ export PATH=/home/jsawyer/.opencode/bin:$PATH
 alias ca='cursor-agent'
 alias wa='wassette'
 alias cdr='cd $(git rev-parse --show-toplevel 2>/dev/null || echo .)'
-
+alias py='python3.15'
+alias python='python3.15'
+alias oc='opencode'
+alias c='ollama launch claude'
+alias emacs='emacs -mm'
+alias e='emacs -mm'
+alias ew='\emacs -nw'
 
 
 
@@ -87,6 +99,7 @@ alias cdr='cd $(git rev-parse --show-toplevel 2>/dev/null || echo .)'
 # prompt pure
 
 source "${ZSH_CUSTOM:-$ZSH/custom}/themes/powerlevel10k/powerlevel10k.zsh-theme"
+
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
@@ -97,3 +110,21 @@ if [[ -n "$TMUX" ]]; then
         fastfetch
     fi
 fi
+
+# Fix WSLg /run/user/1000 dconf permission denied error
+if [ -d /mnt/wslg/runtime-dir ] && [ ! -w "$XDG_RUNTIME_DIR" ]; then
+    export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 700 "$XDG_RUNTIME_DIR"
+    ln -sf /mnt/wslg/runtime-dir/* "$XDG_RUNTIME_DIR/" 2>/dev/null
+fi
+
+
+# Prevent 5.9 completion functions from throwing setopt errors in 5.8.1 sandboxes
+if [[ "$ZSH_VERSION" == 5.8* ]]; then
+  fpath=(${fpath:#/usr/share/zsh/*})
+fi
+
+
+
+
