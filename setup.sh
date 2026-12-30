@@ -67,49 +67,54 @@ install_terraform() {
   fi
 }
 
-install_docker_desktop() {
-  local storage_dir="/mnt/C420FDB920FDB312/docker-desktop"
-  local dd_config_dir="$HOME/.docker/desktop"
-  local dd_settings="$dd_config_dir/settings-store.json"
+install_docker_engine() {
+  local storage_dir="/mnt/harddrive/docker"
+  local daemon_json="/etc/docker/daemon.json"
 
   if command_exists apt-get; then
+    log "Installing Docker Engine..."
     sudo install -m 0755 -d /etc/apt/keyrings
     curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
     sudo chmod a+r /etc/apt/keyrings/docker.gpg
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
     sudo apt-get update
-
-    if ! dpkg -s docker-desktop >/dev/null 2>&1; then
-      log "Downloading and installing Docker Desktop..."
-      local arch deb_file
-      arch="$(dpkg --print-architecture)"
-      deb_file="/tmp/docker-desktop-${arch}.deb"
-      curl -fSL "https://desktop.docker.com/linux/main/${arch}/docker-desktop-${arch}.deb" -o "$deb_file"
-      sudo apt-get install -y "$deb_file"
-      rm -f "$deb_file"
-    else
-      log "Keeping existing Docker Desktop installation"
-    fi
-  elif command_exists brew; then
-    brew install --cask docker
+    sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  elif command_exists dnf; then
+    sudo dnf -y install dnf-plugins-core
+    sudo dnf-3 config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
+    sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   else
-    log "Skipping Docker Desktop (unsupported OS/package manager)"
+    log "Skipping Docker Engine (unsupported OS/package manager)"
     return
   fi
 
-  if mountpoint -q "/mnt/C420FDB920FDB312" || [[ -d "/mnt/C420FDB920FDB312" ]]; then
-    log "Setting Docker Desktop diskImageLocation to $storage_dir"
-    sudo mkdir -p "$storage_dir"
-    sudo chown -R "$USER:$USER" "$storage_dir"
-    mkdir -p "$dd_config_dir"
+  # Add current user to docker group so sudo is not required
+  sudo groupadd -f docker
+  if ! id -nG "$USER" | grep -qw "docker"; then
+    log "Adding $USER to the docker group"
+    sudo usermod -aG docker "$USER"
+  fi
 
-    if [[ -f "$dd_settings" ]]; then
-      jq --arg path "$storage_dir" '.diskImageLocation = $path' "$dd_settings" > "${dd_settings}.tmp" && mv "${dd_settings}.tmp" "$dd_settings"
+  # Configure Docker Engine data-root on /mnt/harddrive/docker
+  if mountpoint -q "/mnt/harddrive" || [[ -d "/mnt/harddrive" ]]; then
+    log "Configuring Docker data-root at $storage_dir"
+    sudo mkdir -p /etc/docker "$storage_dir"
+
+    if [[ -f "$daemon_json" ]]; then
+      sudo jq --arg path "$storage_dir" '.["data-root"] = $path' "$daemon_json" > /tmp/daemon.json && sudo mv /tmp/daemon.json "$daemon_json"
     else
-      printf '{\n  "diskImageLocation": "%s"\n}\n' "$storage_dir" > "$dd_settings"
+      printf '{\n  "data-root": "%s"\n}\n' "$storage_dir" | sudo tee "$daemon_json" >/dev/null
     fi
   else
-    log "Warning: /mnt/C420FDB920FDB312 not found; skipping custom Docker storage path"
+    log "Warning: /mnt/harddrive not found; keeping default /var/lib/docker"
+  fi
+
+  sudo systemctl enable --now docker
+  sudo systemctl restart docker
+
+  # Switch CLI context back to default (/var/run/docker.sock) if desktop-linux was previously active
+  if command_exists docker; then
+    docker context use default >/dev/null 2>&1 || true
   fi
 }
 
@@ -127,6 +132,7 @@ install_nvm_and_node() {
     log "Keeping existing nvm installation"
   fi
 
+  # Source nvm and set default Node version so Mason finds npm/node immediately
   # shellcheck source=/dev/null
   \. "$NVM_DIR/nvm.sh"
   nvm install 26
@@ -147,13 +153,27 @@ clone_if_missing() {
   git clone --depth=1 "$url" "$destination"
 }
 
-ensure_zdotdir() {
+ensure_zsh_config() {
   local zshenv="$HOME/.zshenv"
-  local setting="export ZDOTDIR=\"\$HOME/.config/zsh\""
+  local zdotdir_setting="export ZDOTDIR=\"\$HOME/.config/zsh\""
+  local zshrc="$HOME/.config/zsh/.zshrc"
+  local ls_colors_setting='export LS_COLORS="${LS_COLORS}:ow=01;34:tw=01;34:"'
+  local path_setting='export PATH="$HOME/.local/share/nvim/mason/bin:$HOME/.local/bin:$PATH"'
 
   touch "$zshenv"
-  if ! grep -Fqx "$setting" "$zshenv"; then
-    printf '\n%s\n' "$setting" >> "$zshenv"
+  if ! grep -Fqx "$zdotdir_setting" "$zshenv"; then
+    printf '\n%s\n' "$zdotdir_setting" >> "$zshenv"
+  fi
+
+  mkdir -p "$(dirname "$zshrc")"
+  touch "$zshrc"
+
+  if ! grep -Fq "ow=01;34:tw=01;34:" "$zshrc"; then
+    printf '\n# Make world-writable directories readable (bold blue instead of green background)\n%s\n' "$ls_colors_setting" >> "$zshrc"
+  fi
+
+  if ! grep -Fq "nvim/mason/bin" "$zshrc"; then
+    printf '\n# Include local user binaries and Mason LSP binaries\n%s\n' "$path_setting" >> "$zshrc"
   fi
 }
 
@@ -189,10 +209,10 @@ set_default_shell() {
 
 [[ "$(id -u)" -ne 0 ]] || die "run this script as a regular user, not root"
 
-ensure_zdotdir
+ensure_zsh_config
 install_system_packages
 install_terraform
-install_docker_desktop
+install_docker_engine
 install_nvm_and_node
 
 # Oh My Zsh & Zsh plugins/theme
@@ -233,4 +253,4 @@ clone_if_missing \
 setup_neovim_headless
 set_default_shell
 
-log "Setup complete! Start a new shell and launch Docker Desktop to initialize the VM."
+log "Setup complete! Log out and back in (or run '/usr/bin/newgrp docker') so your docker group membership takes effect."
