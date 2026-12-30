@@ -172,7 +172,7 @@ setup_neovim_headless() {
   log "Installing Mason language servers..."
   nvim --headless \
     "+Lazy! load mason.nvim" \
-    "+MasonInstall typescript-language-server html-lsp tailwindcss-language-server htmx-lsp gopls pyright dockerls docker-compose-language-service terraform-ls ansible-language-server" \
+    "+MasonInstall typescript-language-server html-lsp tailwindcss-language-server htmx-lsp gopls pyright dockerfile-language-server docker-compose-language-service terraform-ls ansible-language-server" \
     "+sleep 60" \
     +qa
 }
